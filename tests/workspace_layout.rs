@@ -113,6 +113,7 @@ const GRAPH: &[(&str, &[&str])] = &[
     ("laravel-rust-mcp-macros", &["laravel-rust-macro-support"]),
     ("laravel-rust-queue-macros", &["laravel-rust-macro-support"]),
     ("laravel-rust-validation-macros", &["laravel-rust-macro-support"]),
+    ("laravel-rust-ai-macros", &["laravel-rust-macro-support"]),
     ("laravel-rust-core", &["laravel-rust-macros"]),
     ("laravel-rust-redis", &["laravel-rust-core"]),
     ("laravel-rust-cache", &["laravel-rust-core", "laravel-rust-redis"]),
@@ -196,6 +197,17 @@ const GRAPH: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "laravel-rust-ai",
+        &[
+            "laravel-rust-ai-macros",
+            "laravel-rust-client",
+            "laravel-rust-core",
+            "laravel-rust-database",
+            "laravel-rust-events",
+            "laravel-rust-http",
+        ],
+    ),
+    (
         "laravel-rust-schedule",
         &[
             "laravel-rust-cache",
@@ -220,6 +232,7 @@ const GRAPH: &[(&str, &[&str])] = &[
     (
         "laravel-rust",
         &[
+            "laravel-rust-ai",
             "laravel-rust-cache",
             "laravel-rust-client",
             "laravel-rust-console",
@@ -294,6 +307,7 @@ fn packages_depend_only_on_the_packages_the_graph_lists() {
 /// function beside the type. A member that a macro's output names starts with `__` and isn't
 /// counted.
 const FRAMEWORK_ONLY_MEMBERS: &[(&str, usize)] = &[
+    ("ai", 0),
     ("cache", 0),
     ("client", 5),
     ("console", 4),
