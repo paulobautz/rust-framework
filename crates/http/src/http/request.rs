@@ -161,8 +161,11 @@ impl Loaded {
 pub fn __with_input(mut parts: Parts, input: Map<String, Value>) -> Request {
     parts.extensions.remove::<LoadedInput>();
     let mut request = Request::from_http(http::Request::from_parts(parts, Body::empty()));
-    request.loaded = Some(Loaded::Bytes(Bytes::new()));
-    request.merge_body_input(input);
+    request.loaded = Some(Loaded::Bytes {
+        bytes: Bytes::new(),
+        json_key_bytes: 0,
+    });
+    request.merge_body_input(input::from_json_map(input));
 
     request
 }
