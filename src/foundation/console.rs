@@ -228,11 +228,17 @@ impl Application {
         let listener = LimitedListener::new(listener, max_connections);
         let idle = (!idle_timeout.is_zero()).then_some(*idle_timeout);
         let body_timeout = (!body_timeout.is_zero()).then_some(*body_timeout);
-        let server = connections::serve(listener, self.router, idle, body_timeout, async move {
-            shutdown.await;
-            shared.shutdown.begin();
-            let _ = stopping.send(());
-        });
+        let server = connections::serve(
+            listener,
+            axum::Router::clone(&self.router),
+            idle,
+            body_timeout,
+            async move {
+                shutdown.await;
+                shared.shutdown.begin();
+                let _ = stopping.send(());
+            },
+        );
 
         let deadline = async {
             if stopped.await.is_ok() {

@@ -24,6 +24,7 @@
 - [Fallback routes](#fallback-routes)
 - [Form method spoofing](#form-method-spoofing)
 - [Accessing the current route](#accessing-the-current-route)
+- [Dispatching internal requests](#dispatching-internal-requests)
 - [CORS](#cors)
 - [The health route](#the-health-route)
 
@@ -696,6 +697,30 @@ if request.route_is(users::show) {
 ```
 
 Global middleware run before routing, so `current_route()` returns `None` there. Route middleware and handlers see the matched route.
+
+<a name="dispatching-internal-requests"></a>
+## Dispatching internal requests
+
+A handler can call another route of the same application without an HTTP round trip. Build the request and pass it to `laravel::routing::dispatch`, which runs it in-process through the application's router and every middleware, and returns the response:
+
+```rust
+use axum::body::Body;
+use axum::extract::ConnectInfo;
+use axum::response::Response;
+
+async fn proxy(request: Request) -> laravel::Result<Response> {
+    let mut internal = http::Request::get("/health").body(Body::empty())?;
+    if let Some(client) = request.extension::<ConnectInfo<std::net::SocketAddr>>() {
+        internal.extensions_mut().insert(ConnectInfo(client.0));
+    }
+
+    laravel::routing::dispatch(internal).await
+}
+```
+
+The internal request is a full request: it gets its own context, request ID, session, and CSRF check, so a `POST` needs a valid token, and a request without a session cookie starts a new session. Nothing carries over from the current request, so copy what the route needs, such as headers or the `ConnectInfo` extension that holds the client's address. To run the route as a user, call `laravel::auth::RequestUser::insert` on the request's extensions.
+
+`dispatch` returns an error outside the application, and when the application is gone. A router you got from `Application::into_router` stays usable only while a clone of the `Application` exists.
 
 <a name="cors"></a>
 ## CORS

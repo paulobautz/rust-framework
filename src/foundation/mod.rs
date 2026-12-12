@@ -109,7 +109,7 @@ pub fn host() -> Option<Host> {
 /// request methods of [`MakesHttpRequests`](crate::testing::MakesHttpRequests).
 #[derive(Debug, Clone)]
 pub struct Application {
-    router: axum::Router,
+    router: Arc<axum::Router>,
     shared: Arc<App>,
     providers: Providers,
     /// The layers that [`init_logging`](Self::init_logging) installs, until it takes them.
@@ -337,11 +337,15 @@ impl Application {
     ///
     /// Call [`boot`](Self::boot) before serving the router. A router you serve yourself has neither
     /// the connection limit nor the idle timeout.
+    ///
+    /// The router doesn't keep the application's [`dispatch`](crate::routing::dispatch) handle
+    /// alive: once every `Application` clone is dropped, `dispatch` returns an error. Keep a clone
+    /// of the application for as long as you serve the router.
     pub fn into_router(self) -> axum::Router {
-        self.router
+        axum::Router::clone(&self.router)
     }
 
-    pub(crate) const fn router(&self) -> &axum::Router {
+    pub(crate) fn router(&self) -> &axum::Router {
         &self.router
     }
 
@@ -1241,6 +1245,7 @@ fn assemble(
         parts.insert(head);
         parts.insert(crate::task::ticks::Ticking::default());
         parts.insert(AuthProblems(auth_problems));
+        parts.insert(RouterHandle::default());
 
         let reporter = Arc::clone(handler.reporter());
         parts.insert_shared(handler);
@@ -1304,7 +1309,9 @@ fn assemble(
         #[cfg(feature = "opentelemetry")]
         continue_incoming_traces: log_layers.continues_incoming_traces(),
     };
-    let router = kernel::wrap(router, kernel, boundary, global_chain);
+    let router = Arc::new(kernel::wrap(router, kernel, boundary, global_chain));
+    // Weak, because the router holds the kernel, which holds the application.
+    let _ = shared.part::<RouterHandle>().0.set(Arc::downgrade(&router));
 
     Ok(Application {
         router,
@@ -1313,6 +1320,16 @@ fn assemble(
         log_layers: Arc::new(Mutex::new(Some(log_layers))),
         dotenv,
     })
+}
+
+/// A weak handle to the application's router, for [`routing::dispatch`](crate::routing::dispatch).
+#[derive(Default)]
+pub(crate) struct RouterHandle(std::sync::OnceLock<Weak<axum::Router>>);
+
+impl RouterHandle {
+    pub(crate) fn router(&self) -> Option<Arc<axum::Router>> {
+        self.0.get().and_then(Weak::upgrade)
+    }
 }
 
 /// The problems with the `#[laravel::auth::page(..)]` handlers.
