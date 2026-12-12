@@ -226,7 +226,7 @@ impl Application {
         let (stopping, stopped) = tokio::sync::oneshot::channel();
         let listener = LimitedListener::new(listener, max_connections);
         let idle = (!idle_timeout.is_zero()).then_some(*idle_timeout);
-        let server = connections::serve(listener, self.router, idle, async move {
+        let server = connections::serve(listener, axum::Router::clone(&self.router), idle, async move {
             shutdown.await;
             shared.shutdown.begin();
             let _ = stopping.send(());

@@ -7,6 +7,7 @@ mod authorization;
 mod broadcast;
 mod broadcast_channels;
 mod cookies;
+mod dispatch;
 mod files;
 mod head;
 mod head_inertia;

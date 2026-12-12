@@ -111,4 +111,22 @@ mod tests {
 
         assert!(shared.upgrade().is_none(), "the application is freed");
     }
+
+    #[tokio::test]
+    async fn the_router_handle_lets_go_of_the_application_once_its_dropped() {
+        let app = Application::configure().replace_env(Env::default()).create();
+        app.boot().await.unwrap();
+        let clone = app.clone();
+        let shared = Arc::downgrade(&app.shared);
+        assert!(app.shared.part::<super::super::RouterHandle>().router().is_some());
+
+        drop(app);
+        assert!(shared.upgrade().is_some(), "a clone keeps the application");
+        drop(clone);
+
+        assert!(
+            shared.upgrade().is_none(),
+            "the router doesn't keep the application alive"
+        );
+    }
 }
